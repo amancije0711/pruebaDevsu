@@ -1,0 +1,50 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ms-personas-clientes
+
+  datasource:
+    url: jdbc:h2:mem:personasdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  # RabbitMQ connection
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+
+  # Spring Cloud Stream bindings
+  cloud:
+    stream:
+      bindings:
+        clienteCreado-out-0:
+          destination: cliente-creado
+          content-type: application/json
+      rabbit:
+        bindings:
+          clienteCreado-out-0:
+            producer:
+              routing-key-expression: '''cliente.creado'''
+
+logging:
+  level:
+    com.devsu: DEBUG

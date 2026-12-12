@@ -1,0 +1,65 @@
+version: "3.9"
+
+services:
+
+  # ── RabbitMQ ──────────────────────────────────────────────────────────────
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"       # AMQP
+      - "15672:15672"     # Management UI  →  http://localhost:15672  (guest/guest)
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - devsu-net
+
+  # ── Microservicio 1: Personas / Clientes ──────────────────────────────────
+  ms-personas-clientes:
+    build:
+      context: ./ms-personas-clientes
+      dockerfile: Dockerfile
+    container_name: ms-personas-clientes
+    ports:
+      - "8081:8081"
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASS: guest
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - devsu-net
+    restart: on-failure
+
+  # ── Microservicio 2: Cuentas / Movimientos ────────────────────────────────
+  ms-cuentas-movimientos:
+    build:
+      context: ./ms-cuentas-movimientos
+      dockerfile: Dockerfile
+    container_name: ms-cuentas-movimientos
+    ports:
+      - "8082:8082"
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASS: guest
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - devsu-net
+    restart: on-failure
+
+networks:
+  devsu-net:
+    driver: bridge

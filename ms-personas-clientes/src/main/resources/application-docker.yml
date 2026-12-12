@@ -1,0 +1,14 @@
+# Perfil activo cuando se ejecuta en Docker (sobreescribe application.yml)
+spring:
+  datasource:
+    url: jdbc:h2:mem:personasdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:rabbitmq}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
+
+logging:
+  level:
+    com.devsu: INFO

@@ -1,0 +1,22 @@
+# Maven
+target/
+*.jar
+*.war
+*.class
+.mvn/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.DS_Store
+
+# Spring Boot
+*.log
+logs/
+
+# Docker
+.docker/
+
+# H2
+*.db
