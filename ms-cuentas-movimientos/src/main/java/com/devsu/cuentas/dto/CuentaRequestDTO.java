@@ -10,6 +10,12 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/**
+ * Datos de entrada para crear o actualizar una cuenta.
+ *
+ * <p>El número de cuenta no se envía: lo genera el sistema. En {@code PATCH} los campos
+ * son opcionales.</p>
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

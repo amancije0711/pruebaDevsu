@@ -21,17 +21,35 @@ public class ClienteValidationService {
     // clienteId -> estado (true = activo, false = inactivo)
     private final Map<UUID, Boolean> estados = new ConcurrentHashMap<>();
 
+    /**
+     * Registra un cliente recibido en el evento de creación. Queda activo.
+     *
+     * @param clienteId identificador del cliente
+     * @param nombre    nombre, que se usa en el reporte
+     */
     public void registrarCliente(UUID clienteId, String nombre) {
         nombres.put(clienteId, nombre);
         estados.put(clienteId, true);
         log.info("Cliente registrado: clienteId={}, nombre={}", clienteId, nombre);
     }
 
+    /**
+     * Actualiza el estado de un cliente según el evento de cambio de estado.
+     *
+     * @param clienteId identificador del cliente
+     * @param estado    {@code true} si está activo
+     */
     public void actualizarEstado(UUID clienteId, boolean estado) {
         estados.put(clienteId, estado);
         log.info("Estado actualizado: clienteId={}, estado={}", clienteId, estado);
     }
 
+    /**
+     * Indica si MS2 recibió el evento de creación del cliente.
+     *
+     * @param clienteId identificador del cliente
+     * @return {@code true} si está registrado
+     */
     public boolean clienteExiste(UUID clienteId) {
         return nombres.containsKey(clienteId);
     }
@@ -44,6 +62,12 @@ public class ClienteValidationService {
         return Boolean.FALSE.equals(estados.get(clienteId));
     }
 
+    /**
+     * Nombre del cliente para el reporte.
+     *
+     * @param clienteId identificador del cliente
+     * @return su nombre, o el {@code clienteId} si MS2 no lo conoce
+     */
     public String getNombreCliente(UUID clienteId) {
         return nombres.getOrDefault(clienteId, clienteId.toString());
     }

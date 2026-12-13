@@ -18,6 +18,13 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Implementación de {@link ClienteService}.
+ *
+ * <p>Las contraseñas se guardan con BCrypt. Los cambios que afectan a
+ * ms-cuentas-movimientos (creación y estado del cliente) se publican con
+ * {@link ClienteEventPublisher}.</p>
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -26,6 +33,7 @@ public class ClienteServiceImpl implements ClienteService {
     private final ClienteRepository clienteRepository;
     private final ClienteEventPublisher eventPublisher;
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public ClienteResponseDTO crear(ClienteRequestDTO dto) {
@@ -53,6 +61,7 @@ public class ClienteServiceImpl implements ClienteService {
         return toResponseDTO(guardado);
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public List<ClienteResponseDTO> listarTodos() {
@@ -62,6 +71,7 @@ public class ClienteServiceImpl implements ClienteService {
                 .collect(Collectors.toList());
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public ClienteResponseDTO buscarPorClienteId(UUID clienteId) {
@@ -70,6 +80,7 @@ public class ClienteServiceImpl implements ClienteService {
         return toResponseDTO(cliente);
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public ClienteResponseDTO actualizar(UUID clienteId, ClienteRequestDTO dto) {
@@ -89,6 +100,7 @@ public class ClienteServiceImpl implements ClienteService {
         return toResponseDTO(clienteRepository.save(cliente));
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public ClienteResponseDTO actualizarParcial(UUID clienteId, ClienteRequestDTO dto) {
@@ -110,6 +122,7 @@ public class ClienteServiceImpl implements ClienteService {
         return toResponseDTO(clienteRepository.save(cliente));
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public void eliminar(UUID clienteId) {
@@ -121,10 +134,12 @@ public class ClienteServiceImpl implements ClienteService {
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
+    /** Cifra la contraseña con BCrypt. */
     private String hashPassword(String rawPassword) {
         return new BCryptPasswordEncoder().encode(rawPassword);
     }
 
+    /** Convierte la entidad en el DTO de respuesta; nunca incluye la contraseña. */
     private ClienteResponseDTO toResponseDTO(Cliente c) {
         return new ClienteResponseDTO(
                 c.getClienteId(),

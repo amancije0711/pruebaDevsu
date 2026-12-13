@@ -8,8 +8,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * DTO de salida para el endpoint GET /reportes
- * Cada registro representa un movimiento enriquecido con datos de la cuenta.
+ * Un registro del reporte de estado de cuenta ({@code GET /reportes}).
+ *
+ * <p>Cada registro es un movimiento con los datos de su cuenta.</p>
  */
 @Data
 @NoArgsConstructor

@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.util.UUID;
 
+/** Datos de una cuenta que devuelve la API, con su saldo disponible actual. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

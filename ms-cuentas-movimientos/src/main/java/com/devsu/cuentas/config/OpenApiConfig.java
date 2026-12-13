@@ -6,9 +6,15 @@ import io.swagger.v3.oas.models.info.Info;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Configura la documentación OpenAPI (Swagger UI) del microservicio de cuentas y movimientos. */
 @Configuration
 public class OpenApiConfig {
 
+    /**
+     * Define el título, la versión y la descripción de la API.
+     *
+     * @return la definición OpenAPI que muestra Swagger UI
+     */
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()

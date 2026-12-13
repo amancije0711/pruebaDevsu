@@ -13,6 +13,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Depósito o retiro sobre una cuenta (tabla {@code movimientos}).
+ *
+ * <p>{@code valor} se guarda con signo: positivo para un depósito y negativo para
+ * un retiro. {@code saldo} es el saldo de la cuenta después del movimiento.</p>
+ */
 @Getter
 @Setter
 @NoArgsConstructor

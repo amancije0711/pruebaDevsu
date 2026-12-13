@@ -6,6 +6,7 @@ package com.devsu.cuentas.exception;
  */
 public class IdempotencyConflictException extends RuntimeException {
 
+    /** @param idempotencyKey clave que ya se usó con otros datos */
     public IdempotencyConflictException(String idempotencyKey) {
         super("La Idempotency-Key '" + idempotencyKey + "' ya se usó con datos distintos.");
     }

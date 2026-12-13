@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.UUID;
 
+/** Datos de un cliente que devuelve la API. No incluye la contraseña. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

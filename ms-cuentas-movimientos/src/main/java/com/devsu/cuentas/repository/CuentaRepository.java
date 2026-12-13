@@ -12,9 +12,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/** Acceso a datos de las cuentas. */
 @Repository
 public interface CuentaRepository extends JpaRepository<Cuenta, UUID> {
 
+    /**
+     * Lista las cuentas de un cliente.
+     *
+     * @param clienteId identificador del cliente
+     * @return sus cuentas; lista vacía si no tiene
+     */
     List<Cuenta> findByClienteId(UUID clienteId);
 
     /**

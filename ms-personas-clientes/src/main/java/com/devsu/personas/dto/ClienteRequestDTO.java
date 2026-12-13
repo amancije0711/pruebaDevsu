@@ -7,6 +7,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Datos de entrada para crear o actualizar un cliente.
+ *
+ * <p>En {@code PATCH} los campos son opcionales: solo se cambian los que vienen con valor.</p>
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

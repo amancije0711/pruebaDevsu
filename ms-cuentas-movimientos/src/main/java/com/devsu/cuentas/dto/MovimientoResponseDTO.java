@@ -8,6 +8,12 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Datos de un movimiento que devuelve la API.
+ *
+ * <p>{@code valor} tiene signo (negativo en un retiro) y {@code saldo} es el saldo de la
+ * cuenta después del movimiento.</p>
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

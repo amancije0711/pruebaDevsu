@@ -8,6 +8,13 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Publica en RabbitMQ los eventos de clientes que necesita ms-cuentas-movimientos.
+ *
+ * <p>Los eventos salen por el binding {@code clienteCreado-out-0} hacia el exchange
+ * {@code cliente-creado}. Si RabbitMQ no está disponible, se registra una advertencia
+ * y la operación del cliente no falla.</p>
+ */
 @Slf4j
 @Component
 @RequiredArgsConstructor

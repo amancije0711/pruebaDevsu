@@ -69,8 +69,8 @@ cd ms-cuentas-movimientos && mvn spring-boot:run     # terminal 2
 Hay pruebas unitarias (JUnit + Mockito) y de integración (`@SpringBootTest` con H2, sin RabbitMQ real).
 
 ```bash
-cd ms-personas-clientes   && mvn test     # 17 pruebas
-cd ms-cuentas-movimientos && mvn test     # 48 pruebas (incluye concurrencia e idempotencia)
+cd ms-personas-clientes   && mvn test     # 21 pruebas
+cd ms-cuentas-movimientos && mvn test     # 57 pruebas (incluye concurrencia e idempotencia)
 ```
 
 Si no tienes Maven instalado, se pueden ejecutar con Docker:
@@ -144,14 +144,28 @@ POST /movimientos    (valor siempre positivo; el tipo define el signo guardado)
 
 ### Reglas de negocio
 
-- **Signo del movimiento:** un `DEPOSITO` se guarda con valor positivo y un `RETIRO` con valor negativo.
+- **Signo del movimiento:** el `valor` se envía siempre mayor que cero (0 o negativo responde 400). Un `DEPOSITO` se guarda con valor positivo y un `RETIRO` con valor negativo.
 - **Saldo insuficiente (F3):** si un retiro deja el saldo en negativo, responde HTTP 400 con `{"error": "Saldo no disponible"}` y no guarda nada.
 - **Saldo inicial:** no puede ser negativo (HTTP 400).
-- **Integridad referencial:** no se crea una cuenta para un `clienteId` que MS2 no conoce (HTTP 400).
+- **Integridad referencial:** no se crea una cuenta para un `clienteId` que MS2 no conoce, ni se reasigna una cuenta existente a uno (HTTP 400).
 - **Cliente inhabilitado:** antes de cada movimiento se verifica el estado del cliente. Si está inactivo, se rechaza cualquier depósito o retiro (HTTP 400). El estado y el saldo de la cuenta no cambian, y al reactivar al cliente puede volver a operar.
 - **Cuenta inactiva:** no admite movimientos (HTTP 400).
 - **Movimientos simultáneos:** se procesan de a uno por cuenta, así que nunca se retira más del saldo disponible. Ver [Concurrencia e idempotencia](#concurrencia-e-idempotencia).
 - **Reintentos:** con el header `Idempotency-Key`, un reintento de `POST /movimientos` no duplica el movimiento.
+
+### Respuestas de error
+
+Todos los errores devuelven un JSON con `timestamp`, `status` y `error`. Los de validación agregan `details` con el mensaje de cada campo. La excepción es el saldo insuficiente, que responde solo `{"error": "Saldo no disponible"}`.
+
+| Situación | HTTP |
+|---|---|
+| Datos inválidos (en `POST`, `PUT` o `PATCH`), JSON mal formado, parámetro faltante o con formato inválido (UUID, fecha) | 400 |
+| Regla de negocio (saldo insuficiente, cuenta inactiva, cliente inhabilitado o no registrado) | 400 |
+| Cliente, cuenta, movimiento o ruta inexistente | 404 |
+| Método HTTP no permitido | 405 |
+| `Idempotency-Key` reutilizada con otros datos, o cuenta bloqueada por otra operación | 409 |
+| `Content-Type` distinto de `application/json` | 415 |
+| Error no previsto (el detalle queda en el log) | 500 |
 
 Ejemplo de reporte:
 

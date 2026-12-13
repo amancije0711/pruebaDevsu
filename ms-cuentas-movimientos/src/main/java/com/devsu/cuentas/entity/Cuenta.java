@@ -15,6 +15,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Cuenta bancaria de un cliente (tabla {@code cuentas}).
+ *
+ * <p>{@code saldoInicial} es el monto de apertura y {@code saldoDisponible} el saldo
+ * actual, que solo cambia con los movimientos. {@code clienteId} referencia a un
+ * cliente de ms-personas-clientes, que está en otra base de datos.</p>
+ */
 @Getter
 @Setter
 @NoArgsConstructor
@@ -52,6 +59,7 @@ public class Cuenta {
     @OneToMany(mappedBy = "cuenta", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Movimiento> movimientos = new ArrayList<>();
 
+    /** Al crear la cuenta, el saldo disponible arranca igual al saldo inicial. */
     @PrePersist
     public void prePersist() {
         if (this.saldoDisponible == null) {

@@ -10,6 +10,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 
+/**
+ * Consume los eventos de clientes publicados por ms-personas-clientes y mantiene
+ * actualizado el {@link ClienteValidationService}.
+ */
 @Slf4j
 @Configuration
 @RequiredArgsConstructor

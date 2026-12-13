@@ -8,6 +8,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+/**
+ * Datos personales comunes, heredados por {@link Cliente}.
+ *
+ * <p>Es {@code @MappedSuperclass}: no tiene tabla propia; sus columnas
+ * se guardan en la tabla de la entidad hija.</p>
+ */
 @Getter
 @Setter
 @NoArgsConstructor
