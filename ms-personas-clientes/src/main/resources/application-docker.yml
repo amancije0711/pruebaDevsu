@@ -1,13 +1,23 @@
-# Perfil activo cuando se ejecuta en Docker (sobreescribe application.yml)
+# Perfil "docker": solo sobrescribe lo que cambia respecto de application.yml.
+# Lo activa el Dockerfile con -Dspring.profiles.active=docker.
 spring:
-  datasource:
-    url: jdbc:h2:mem:personasdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
-
   rabbitmq:
+    # Dentro de la red de Docker, RabbitMQ se llama "rabbitmq"
     host: ${RABBITMQ_HOST:rabbitmq}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASS:guest}
+
+  jpa:
+    # Sin SQL en el log de los contenedores
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+
+  h2:
+    console:
+      settings:
+        # El navegador llega por la red de Docker y H2 lo trata como conexión
+        # remota. Solo se habilita en este perfil, para uso local.
+        web-allow-others: true
 
 logging:
   level:

@@ -12,9 +12,11 @@ spring:
     password: ""
 
   jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
+    # Hibernate 6 detecta el dialecto H2 solo, no hace falta database-platform
     hibernate:
       ddl-auto: update
+    # Las consultas a la base terminan con la transacción del servicio
+    open-in-view: false
     show-sql: true
     properties:
       hibernate:
@@ -39,11 +41,17 @@ spring:
         clienteCreado-out-0:
           destination: cliente-creado
           content-type: application/json
+          producer:
+            # MS1 también declara la cola del consumidor (MS2). Si MS2 todavía no
+            # arrancó, los eventos esperan en la cola en lugar de perderse.
+            required-groups: cuentas-service
       rabbit:
         bindings:
           clienteCreado-out-0:
             producer:
               routing-key-expression: '''cliente.creado'''
+              # Misma routing key con la que MS2 enlaza su cola
+              binding-routing-key: cliente.creado
 
 logging:
   level:
