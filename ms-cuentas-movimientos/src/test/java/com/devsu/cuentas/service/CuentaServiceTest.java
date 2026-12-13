@@ -106,4 +106,30 @@ class CuentaServiceTest {
         assertThatCode(() -> cuentaService.eliminar(cuentaUUID)).doesNotThrowAnyException();
         verify(cuentaRepository).delete(cuentaExistente);
     }
+
+    @Test
+    @DisplayName("Cambiar la cuenta a un cliente no registrado lanza BusinessException")
+    void actualizarParcial_clienteNoRegistrado_lanzaException() {
+        UUID desconocido = UUID.randomUUID();
+        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaExistente));
+        when(clienteValidationService.clienteExiste(desconocido)).thenReturn(false);
+        CuentaRequestDTO cambio = new CuentaRequestDTO(null, null, null, desconocido);
+
+        assertThatThrownBy(() -> cuentaService.actualizarParcial(cuentaUUID, cambio))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining(desconocido.toString());
+        assertThat(cuentaExistente.getClienteId()).isEqualTo(clienteUUID);
+        verify(cuentaRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Actualizar con el mismo clienteId no consulta el registro de clientes")
+    void actualizar_mismoCliente_noValidaRegistro() {
+        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaExistente));
+        when(cuentaRepository.save(any())).thenReturn(cuentaExistente);
+
+        cuentaService.actualizar(cuentaUUID, requestDTO);
+
+        verify(clienteValidationService, never()).clienteExiste(any());
+    }
 }

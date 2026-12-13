@@ -178,4 +178,53 @@ class CuentaIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     }
+
+    // ── Integridad y validaciones en PATCH ────────────────────────────────────
+
+    /**
+     * 9. PATCH /cuentas/{numeroCuenta} a un clienteId no registrado → 400 y la cuenta no cambia
+     */
+    @Test
+    void actualizarParcial_clienteNoRegistrado_devuelve400_sinCambios() {
+        UUID numeroCuenta = crearCuenta().getBody().getNumeroCuenta();
+        UUID desconocido = UUID.randomUUID();
+
+        ResponseEntity<Map> response = restTemplate.exchange("/cuentas/" + numeroCuenta, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("clienteId", desconocido.toString())), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().get("error").toString()).contains(desconocido.toString());
+        CuentaResponseDTO actual = restTemplate.getForEntity("/cuentas/" + numeroCuenta, CuentaResponseDTO.class).getBody();
+        assertThat(actual.getClienteId()).isEqualTo(clienteId);
+    }
+
+    /**
+     * 10. PATCH /cuentas/{numeroCuenta} a otro cliente registrado → 200
+     */
+    @Test
+    void actualizarParcial_clienteRegistrado_devuelve200() {
+        UUID numeroCuenta = crearCuenta().getBody().getNumeroCuenta();
+        UUID otroCliente = UUID.randomUUID();
+        clienteValidationService.registrarCliente(otroCliente, "Otro Cliente");
+
+        ResponseEntity<CuentaResponseDTO> response = restTemplate.exchange("/cuentas/" + numeroCuenta, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("clienteId", otroCliente.toString())), CuentaResponseDTO.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().getClienteId()).isEqualTo(otroCliente);
+    }
+
+    /**
+     * 11. PATCH /cuentas/{numeroCuenta} con saldo inicial negativo → 400
+     */
+    @Test
+    void actualizarParcial_saldoInicialNegativo_devuelve400() {
+        UUID numeroCuenta = crearCuenta().getBody().getNumeroCuenta();
+
+        ResponseEntity<Map> response = restTemplate.exchange("/cuentas/" + numeroCuenta, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("saldoInicial", -100)), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, ?>) response.getBody().get("details")).containsKey("saldoInicial");
+    }
 }

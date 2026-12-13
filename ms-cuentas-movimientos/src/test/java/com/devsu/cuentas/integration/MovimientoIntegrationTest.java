@@ -284,4 +284,66 @@ class MovimientoIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isEmpty();
     }
+
+    // ── Errores del cliente: deben responder 4xx, nunca 500 ───────────────────
+
+    /**
+     * 13. POST /movimientos con valor 0 o negativo → 400 y el saldo no cambia
+     */
+    @Test
+    void crearMovimiento_valorCeroONegativo_devuelve400() {
+        for (String valor : List.of("0", "-50.00")) {
+            ResponseEntity<Map> response = restTemplate.postForEntity("/movimientos",
+                    buildMovimiento("DEPOSITO", new BigDecimal(valor), numeroCuenta), Map.class);
+
+            assertThat(response.getStatusCode()).as(valor).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat((Map<String, ?>) response.getBody().get("details")).as(valor).containsKey("valor");
+        }
+
+        ResponseEntity<CuentaResponseDTO> cuenta = restTemplate.getForEntity("/cuentas/" + numeroCuenta, CuentaResponseDTO.class);
+        assertThat(cuenta.getBody().getSaldoDisponible()).isEqualByComparingTo("1000.00");
+    }
+
+    /**
+     * 14. POST /movimientos con JSON mal formado o numeroCuenta que no es UUID → 400
+     */
+    @Test
+    void crearMovimiento_cuerpoInvalido_devuelve400() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String uuidInvalido = "{\"fecha\":\"2024-06-15\",\"tipoMovimiento\":\"DEPOSITO\",\"valor\":10,\"numeroCuenta\":\"abc\"}";
+
+        for (String cuerpo : List.of("{\"valor\":", uuidInvalido)) {
+            ResponseEntity<Map> response = restTemplate.postForEntity(
+                    "/movimientos", new HttpEntity<>(cuerpo, headers), Map.class);
+            assertThat(response.getStatusCode()).as(cuerpo).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * 15. GET /movimientos/{id} con un UUID mal escrito → 400
+     */
+    @Test
+    void buscarMovimiento_uuidInvalido_devuelve400() {
+        ResponseEntity<Map> response = restTemplate.getForEntity("/movimientos/abc", Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().get("error").toString()).contains("id");
+    }
+
+    /**
+     * 16. GET /reportes sin un parámetro obligatorio o con fecha inválida → 400
+     */
+    @Test
+    void reporte_parametrosInvalidos_devuelve400() {
+        ResponseEntity<Map> sinCliente = restTemplate.getForEntity(
+                "/reportes?fechaInicio=2024-01-01&fechaFin=2024-12-31", Map.class);
+        ResponseEntity<Map> fechaInvalida = restTemplate.getForEntity(
+                "/reportes?fechaInicio=2024-13-01&fechaFin=2024-12-31&clienteId=" + clienteId, Map.class);
+
+        assertThat(sinCliente.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(sinCliente.getBody().get("error").toString()).contains("clienteId");
+        assertThat(fechaInvalida.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(fechaInvalida.getBody().get("error").toString()).contains("fechaInicio");
+    }
 }

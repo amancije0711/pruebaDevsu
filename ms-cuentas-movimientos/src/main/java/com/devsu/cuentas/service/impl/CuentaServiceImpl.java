@@ -17,6 +17,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Implementación de {@link CuentaService}.
+ *
+ * <p>La integridad referencial con los clientes de MS1 se valida contra
+ * {@link ClienteValidationService}, que se alimenta con los eventos de RabbitMQ.</p>
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -25,15 +31,11 @@ public class CuentaServiceImpl implements CuentaService {
     private final CuentaRepository cuentaRepository;
     private final ClienteValidationService clienteValidationService;
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public CuentaResponseDTO crear(CuentaRequestDTO dto) {
-        if (!clienteValidationService.clienteExiste(dto.getClienteId())) {
-            throw new BusinessException(
-                    "El clienteId '" + dto.getClienteId() + "' no está registrado. " +
-                    "El cliente debe crearse primero en ms-personas-clientes."
-            );
-        }
+        validarClienteRegistrado(dto.getClienteId());
 
         Cuenta cuenta = new Cuenta();
         cuenta.setTipoCuenta(dto.getTipoCuenta());
@@ -47,6 +49,7 @@ public class CuentaServiceImpl implements CuentaService {
         return toResponseDTO(guardada);
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public List<CuentaResponseDTO> listarTodas() {
@@ -55,34 +58,38 @@ public class CuentaServiceImpl implements CuentaService {
                 .collect(Collectors.toList());
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public CuentaResponseDTO buscarPorNumero(UUID numeroCuenta) {
         return toResponseDTO(getCuenta(numeroCuenta));
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public CuentaResponseDTO actualizar(UUID numeroCuenta, CuentaRequestDTO dto) {
         Cuenta cuenta = getCuenta(numeroCuenta);
+        cambiarCliente(cuenta, dto.getClienteId());
         cuenta.setTipoCuenta(dto.getTipoCuenta());
         cuenta.setSaldoInicial(dto.getSaldoInicial());
         cuenta.setEstado(dto.getEstado());
-        cuenta.setClienteId(dto.getClienteId());
         return toResponseDTO(cuentaRepository.save(cuenta));
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public CuentaResponseDTO actualizarParcial(UUID numeroCuenta, CuentaRequestDTO dto) {
         Cuenta cuenta = getCuenta(numeroCuenta);
-        if (dto.getTipoCuenta() != null)  cuenta.setTipoCuenta(dto.getTipoCuenta());
+        if (dto.getClienteId() != null)    cambiarCliente(cuenta, dto.getClienteId());
+        if (dto.getTipoCuenta() != null)   cuenta.setTipoCuenta(dto.getTipoCuenta());
         if (dto.getSaldoInicial() != null) cuenta.setSaldoInicial(dto.getSaldoInicial());
         if (dto.getEstado() != null)       cuenta.setEstado(dto.getEstado());
-        if (dto.getClienteId() != null)    cuenta.setClienteId(dto.getClienteId());
         return toResponseDTO(cuentaRepository.save(cuenta));
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional
     public void eliminar(UUID numeroCuenta) {
@@ -93,11 +100,35 @@ public class CuentaServiceImpl implements CuentaService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /**
+     * Asigna la cuenta a otro cliente. Si el {@code clienteId} es el mismo, no valida
+     * nada; así se pueden editar cuentas de clientes que MS2 no conoce por eventos
+     * (por ejemplo, los cargados con BaseDatos.sql).
+     */
+    private void cambiarCliente(Cuenta cuenta, UUID nuevoClienteId) {
+        if (!nuevoClienteId.equals(cuenta.getClienteId())) {
+            validarClienteRegistrado(nuevoClienteId);
+            cuenta.setClienteId(nuevoClienteId);
+        }
+    }
+
+    /** Lanza {@link BusinessException} si MS2 no recibió el evento de creación del cliente. */
+    private void validarClienteRegistrado(UUID clienteId) {
+        if (!clienteValidationService.clienteExiste(clienteId)) {
+            throw new BusinessException(
+                    "El clienteId '" + clienteId + "' no está registrado. " +
+                    "El cliente debe crearse primero en ms-personas-clientes."
+            );
+        }
+    }
+
+    /** Busca la cuenta o lanza {@link ResourceNotFoundException}. */
     private Cuenta getCuenta(UUID numeroCuenta) {
         return cuentaRepository.findById(numeroCuenta)
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta", "numeroCuenta", numeroCuenta.toString()));
     }
 
+    /** Convierte la entidad en el DTO de respuesta. */
     private CuentaResponseDTO toResponseDTO(Cuenta c) {
         return new CuentaResponseDTO(
                 c.getNumeroCuenta(),

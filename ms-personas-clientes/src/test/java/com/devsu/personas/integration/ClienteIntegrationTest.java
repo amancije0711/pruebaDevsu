@@ -207,4 +207,70 @@ class ClienteIntegrationTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
+
+    // ── Errores del cliente: deben responder 4xx, nunca 500 ───────────────────
+
+    /**
+     * 11. GET /clientes/{clienteId} con un UUID mal escrito → 400
+     */
+    @Test
+    void buscarCliente_uuidInvalido_devuelve400() {
+        ResponseEntity<Map> response = restTemplate.getForEntity("/clientes/abc", Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().get("error").toString()).contains("clienteId").contains("abc");
+    }
+
+    /**
+     * 12. POST /clientes con JSON mal formado → 400
+     */
+    @Test
+    void crearCliente_jsonMalFormado_devuelve400() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        ResponseEntity<Map> response = restTemplate.postForEntity(
+                "/clientes", new HttpEntity<>("{\"nombre\":", headers), Map.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().get("error").toString()).contains("JSON");
+    }
+
+    /**
+     * 13. PATCH /clientes/{clienteId} con nombre vacío o edad negativa → 400 y el cliente no cambia
+     */
+    @Test
+    void actualizarParcial_datosInvalidos_devuelve400_sinCambios() {
+        UUID clienteId = crearCliente("7777777777").getBody().getClienteId();
+
+        ResponseEntity<Map> nombreVacio = restTemplate.exchange("/clientes/" + clienteId, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("nombre", "")), Map.class);
+        ResponseEntity<Map> edadNegativa = restTemplate.exchange("/clientes/" + clienteId, HttpMethod.PATCH,
+                new HttpEntity<>(Map.of("edad", -5)), Map.class);
+
+        assertThat(nombreVacio.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, ?>) nombreVacio.getBody().get("details")).containsKey("nombre");
+        assertThat(edadNegativa.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat((Map<String, ?>) edadNegativa.getBody().get("details")).containsKey("edad");
+
+        ClienteResponseDTO actual = restTemplate.getForEntity("/clientes/" + clienteId, ClienteResponseDTO.class).getBody();
+        assertThat(actual.getNombre()).isEqualTo("Juan Perez");
+        assertThat(actual.getEdad()).isEqualTo(30);
+    }
+
+    /**
+     * 14. Ruta inexistente → 404, método no permitido → 405, Content-Type no JSON → 415
+     */
+    @Test
+    void erroresDeRutaMetodoYContentType_devuelven4xx() {
+        HttpHeaders texto = new HttpHeaders();
+        texto.setContentType(MediaType.TEXT_PLAIN);
+
+        assertThat(restTemplate.getForEntity("/noexiste", Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(restTemplate.exchange("/clientes", HttpMethod.DELETE, null, Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(restTemplate.postForEntity("/clientes", new HttpEntity<>("hola", texto), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+    }
 }

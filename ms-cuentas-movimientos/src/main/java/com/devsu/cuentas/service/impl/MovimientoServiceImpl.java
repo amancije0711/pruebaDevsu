@@ -26,6 +26,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+/**
+ * Implementación de {@link MovimientoService}.
+ *
+ * <p>Aplica las reglas de los movimientos: bloqueo de la cuenta durante la
+ * operación, idempotencia, estado de la cuenta y del cliente, y saldo suficiente
+ * para los retiros (F2 y F3). También arma el reporte de estado de cuenta (F4).</p>
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -35,8 +42,17 @@ public class MovimientoServiceImpl implements MovimientoService {
     private final CuentaRepository cuentaRepository;
     private final ClienteValidationService clienteValidationService;
 
+    /** Longitud máxima del header {@code Idempotency-Key}; coincide con la columna. */
     static final int IDEMPOTENCY_KEY_MAX_LENGTH = 100;
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Orden de las validaciones: formato de la clave, bloqueo de la cuenta,
+     * clave repetida, cuenta activa, cliente activo, tipo de movimiento y saldo.
+     * La clave repetida se revisa antes que el estado de la cuenta y del cliente,
+     * así un reintento devuelve el movimiento original aunque después cambien.</p>
+     */
     @Override
     @Transactional
     public MovimientoResultado crear(MovimientoRequestDTO dto, String idempotencyKey) {
@@ -74,7 +90,8 @@ public class MovimientoServiceImpl implements MovimientoService {
         }
 
         BigDecimal saldoActual = cuenta.getSaldoDisponible();
-        BigDecimal valor = dto.getValor().abs();
+        // El DTO garantiza un valor mayor que cero; el tipo define el signo
+        BigDecimal valor = dto.getValor();
         BigDecimal saldoResultante;
 
         switch (dto.getTipoMovimiento().toUpperCase()) {
@@ -129,10 +146,11 @@ public class MovimientoServiceImpl implements MovimientoService {
     private boolean mismosDatos(Movimiento original, MovimientoRequestDTO dto) {
         return original.getCuenta().getNumeroCuenta().equals(dto.getNumeroCuenta())
                 && original.getTipoMovimiento().equalsIgnoreCase(dto.getTipoMovimiento())
-                && original.getValor().abs().compareTo(dto.getValor().abs()) == 0
+                && original.getValor().abs().compareTo(dto.getValor()) == 0
                 && original.getFecha().equals(dto.getFecha());
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public List<MovimientoResponseDTO> listarTodos() {
@@ -141,6 +159,7 @@ public class MovimientoServiceImpl implements MovimientoService {
                 .collect(Collectors.toList());
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public MovimientoResponseDTO buscarPorId(UUID id) {
@@ -149,6 +168,7 @@ public class MovimientoServiceImpl implements MovimientoService {
         return toResponseDTO(m);
     }
 
+    /** {@inheritDoc} */
     @Override
     @Transactional(readOnly = true)
     public List<MovimientoResponseDTO> listarPorCuenta(UUID numeroCuenta) {
@@ -157,6 +177,12 @@ public class MovimientoServiceImpl implements MovimientoService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>El nombre del cliente sale del registro de eventos de MS2. Si MS2 no
+     * conoce al cliente, se muestra su {@code clienteId}.</p>
+     */
     @Override
     @Transactional(readOnly = true)
     public List<ReporteDTO> generarReporte(LocalDate fechaInicio, LocalDate fechaFin, UUID clienteId) {
@@ -181,6 +207,7 @@ public class MovimientoServiceImpl implements MovimientoService {
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
+    /** Convierte la entidad en el DTO de respuesta. */
     private MovimientoResponseDTO toResponseDTO(Movimiento m) {
         return new MovimientoResponseDTO(
                 m.getId(),
