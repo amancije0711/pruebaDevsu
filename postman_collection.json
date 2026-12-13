@@ -1,15 +1,50 @@
 {
   "info": {
     "name": "Devsu - Microservicios",
-    "description": "Colección completa para ms-personas-clientes (8081) y ms-cuentas-movimientos (8082)",
+    "description": "Colección completa para ms-personas-clientes (8081) y ms-cuentas-movimientos (8082). Ejecutar la coleccion completa en orden (Runner): los IDs se guardan solos y las carpetas finales (escenario y limpieza) no afectan a las anteriores.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "ms1_url",     "value": "http://localhost:8081" },
-    { "key": "ms2_url",     "value": "http://localhost:8082" },
-    { "key": "clienteId",   "value": "" },
-    { "key": "numeroCuenta","value": "" },
-    { "key": "movimientoId","value": "" }
+    {
+      "key": "ms1_url",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "ms2_url",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "clienteId",
+      "value": ""
+    },
+    {
+      "key": "numeroCuenta",
+      "value": ""
+    },
+    {
+      "key": "movimientoId",
+      "value": ""
+    },
+    {
+      "key": "identJose",
+      "value": ""
+    },
+    {
+      "key": "identMarianela",
+      "value": ""
+    },
+    {
+      "key": "identJuan",
+      "value": ""
+    },
+    {
+      "key": "idemKey",
+      "value": ""
+    },
+    {
+      "key": "idemMovId",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -31,15 +66,31 @@
                   "console.log('clienteId guardado:', json.clienteId);"
                 ]
               }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const rnd = () => String(Math.floor(1e9 + Math.random() * 9e9));",
+                  "pm.collectionVariables.set('identJose', rnd());",
+                  "pm.collectionVariables.set('identMarianela', rnd());",
+                  "pm.collectionVariables.set('identJuan', rnd());"
+                ]
+              }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms1_url}}/clientes",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identificacion\": \"1234567890\",\n  \"nombre\": \"Jose Lema\",\n  \"genero\": \"Masculino\",\n  \"edad\": 30,\n  \"direccion\": \"Otavalo sn y principal\",\n  \"telefono\": \"098254785\",\n  \"contrasena\": \"1234\",\n  \"estado\": true\n}"
+              "raw": "{\n  \"identificacion\": \"{{identJose}}\",\n  \"nombre\": \"Jose Lema\",\n  \"genero\": \"Masculino\",\n  \"edad\": 30,\n  \"direccion\": \"Otavalo sn y principal\",\n  \"telefono\": \"098254785\",\n  \"contrasena\": \"1234\",\n  \"estado\": true\n}"
             }
           }
         },
@@ -47,11 +98,16 @@
           "name": "Crear Cliente - Marianela Montalvo",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms1_url}}/clientes",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identificacion\": \"0987654321\",\n  \"nombre\": \"Marianela Montalvo\",\n  \"genero\": \"Femenino\",\n  \"edad\": 25,\n  \"direccion\": \"Amazonas y NNUU\",\n  \"telefono\": \"097548965\",\n  \"contrasena\": \"5678\",\n  \"estado\": true\n}"
+              "raw": "{\n  \"identificacion\": \"{{identMarianela}}\",\n  \"nombre\": \"Marianela Montalvo\",\n  \"genero\": \"Femenino\",\n  \"edad\": 25,\n  \"direccion\": \"Amazonas y NNUU\",\n  \"telefono\": \"097548965\",\n  \"contrasena\": \"5678\",\n  \"estado\": true\n}"
             }
           }
         },
@@ -59,11 +115,16 @@
           "name": "Crear Cliente - Juan Osorio",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms1_url}}/clientes",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identificacion\": \"1122334455\",\n  \"nombre\": \"Juan Osorio\",\n  \"genero\": \"Masculino\",\n  \"edad\": 40,\n  \"direccion\": \"13 junio y Equinoccial\",\n  \"telefono\": \"098765432\",\n  \"contrasena\": \"1245\",\n  \"estado\": true\n}"
+              "raw": "{\n  \"identificacion\": \"{{identJuan}}\",\n  \"nombre\": \"Juan Osorio\",\n  \"genero\": \"Masculino\",\n  \"edad\": 40,\n  \"direccion\": \"13 junio y Equinoccial\",\n  \"telefono\": \"098765432\",\n  \"contrasena\": \"1245\",\n  \"estado\": true\n}"
             }
           }
         },
@@ -109,67 +170,17 @@
           "name": "Actualizar Cliente Completo (PUT)",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms1_url}}/clientes/{{clienteId}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"identificacion\": \"1234567890\",\n  \"nombre\": \"Jose Lema Actualizado\",\n  \"genero\": \"Masculino\",\n  \"edad\": 31,\n  \"direccion\": \"Nueva Direccion 123\",\n  \"telefono\": \"099999999\",\n  \"contrasena\": \"nueva1234\",\n  \"estado\": true\n}"
             }
-          }
-        },
-        {
-          "name": "Inhabilitar Cliente (PATCH estado false)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Estado es false', () => {",
-                  "    pm.expect(pm.response.json().estado).to.be.false;",
-                  "});",
-                  "console.log('Cliente inhabilitado. Esperar ~3s antes de probar movimiento.');"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": "{{ms1_url}}/clientes/{{clienteId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estado\": false\n}"
-            }
-          }
-        },
-        {
-          "name": "Habilitar Cliente (PATCH estado true)",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": "{{ms1_url}}/clientes/{{clienteId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estado\": true\n}"
-            }
-          }
-        },
-        {
-          "name": "Eliminar Cliente",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "url": "{{ms1_url}}/clientes/{{clienteId}}"
           }
         },
         {
@@ -189,11 +200,16 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms1_url}}/clientes",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identificacion\": \"1234567890\",\n  \"nombre\": \"Jose Lema\",\n  \"genero\": \"Masculino\",\n  \"edad\": 30,\n  \"direccion\": \"Otavalo sn y principal\",\n  \"telefono\": \"098254785\",\n  \"contrasena\": \"1234\",\n  \"estado\": true\n}"
+              "raw": "{\n  \"identificacion\": \"{{identJose}}\",\n  \"nombre\": \"Jose Lema\",\n  \"genero\": \"Masculino\",\n  \"edad\": 30,\n  \"direccion\": \"Otavalo sn y principal\",\n  \"telefono\": \"098254785\",\n  \"contrasena\": \"1234\",\n  \"estado\": true\n}"
             }
           }
         },
@@ -242,7 +258,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/cuentas",
             "body": {
               "mode": "raw",
@@ -254,7 +275,12 @@
           "name": "Crear Cuenta Corriente",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/cuentas",
             "body": {
               "mode": "raw",
@@ -280,41 +306,17 @@
           "name": "Actualizar Cuenta (PUT)",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/cuentas/{{numeroCuenta}}",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"tipoCuenta\": \"Ahorro\",\n  \"saldoInicial\": 500.00,\n  \"estado\": true,\n  \"clienteId\": \"{{clienteId}}\"\n}"
             }
-          }
-        },
-        {
-          "name": "Inactivar Cuenta (PATCH)",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "url": "{{ms2_url}}/cuentas/{{numeroCuenta}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estado\": false\n}"
-            }
-          }
-        },
-        {
-          "name": "Eliminar Cuenta",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "DELETE",
-            "url": "{{ms2_url}}/cuentas/{{numeroCuenta}}"
           }
         },
         {
@@ -334,7 +336,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/cuentas",
             "body": {
               "mode": "raw",
@@ -359,7 +366,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/cuentas",
             "body": {
               "mode": "raw",
@@ -393,7 +405,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/movimientos",
             "body": {
               "mode": "raw",
@@ -417,7 +434,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/movimientos",
             "body": {
               "mode": "raw",
@@ -476,7 +498,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/movimientos",
             "body": {
               "mode": "raw",
@@ -498,7 +525,12 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{ms2_url}}/movimientos",
             "body": {
               "mode": "raw",
@@ -507,27 +539,109 @@
           }
         },
         {
-          "name": "[ERROR] Movimiento con Cliente Inactivo",
+          "name": "Retiro con Idempotency-Key",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Clave unica para esta operacion; el reintento siguiente usa la misma",
+                  "pm.collectionVariables.set('idemKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
-                  "pm.test('Mensaje cliente inhabilitado', () => {",
-                  "    pm.expect(pm.response.json().error).to.include('inhabilitado');",
-                  "});"
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Primera vez: Idempotent-Replayed false', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('false'));",
+                  "pm.collectionVariables.set('idemMovId', pm.response.json().id);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
             "url": "{{ms2_url}}/movimientos",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fecha\": \"2024-01-21\",\n  \"tipoMovimiento\": \"DEPOSITO\",\n  \"valor\": 50.00,\n  \"numeroCuenta\": \"{{numeroCuenta}}\"\n}"
+              "raw": "{\n  \"fecha\": \"2024-01-16\",\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 50.00,\n  \"numeroCuenta\": \"{{numeroCuenta}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Reintento con la misma Idempotency-Key",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Reintento: Idempotent-Replayed true', () => pm.expect(pm.response.headers.get('Idempotent-Replayed')).to.eql('true'));",
+                  "pm.test('Devuelve el mismo movimiento', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('idemMovId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": "{{ms2_url}}/movimientos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"2024-01-16\",\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 50.00,\n  \"numeroCuenta\": \"{{numeroCuenta}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "[ERROR] Misma Idempotency-Key con otro valor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Mensaje de clave usada', () => pm.expect(pm.response.json().error).to.include('ya se usó'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idemKey}}"
+              }
+            ],
+            "url": "{{ms2_url}}/movimientos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"2024-01-16\",\n  \"tipoMovimiento\": \"RETIRO\",\n  \"valor\": 80.00,\n  \"numeroCuenta\": \"{{numeroCuenta}}\"\n}"
             }
           }
         }
@@ -559,12 +673,25 @@
             "method": "GET",
             "url": {
               "raw": "{{ms2_url}}/reportes?fechaInicio=2024-01-01&fechaFin=2024-12-31&clienteId={{clienteId}}",
-              "host": ["{{ms2_url}}"],
-              "path": ["reportes"],
+              "host": [
+                "{{ms2_url}}"
+              ],
+              "path": [
+                "reportes"
+              ],
               "query": [
-                { "key": "fechaInicio", "value": "2024-01-01" },
-                { "key": "fechaFin",    "value": "2024-12-31" },
-                { "key": "clienteId",   "value": "{{clienteId}}" }
+                {
+                  "key": "fechaInicio",
+                  "value": "2024-01-01"
+                },
+                {
+                  "key": "fechaFin",
+                  "value": "2024-12-31"
+                },
+                {
+                  "key": "clienteId",
+                  "value": "{{clienteId}}"
+                }
               ]
             }
           }
@@ -575,12 +702,25 @@
             "method": "GET",
             "url": {
               "raw": "{{ms2_url}}/reportes?fechaInicio=2024-01-01&fechaFin=2024-01-31&clienteId={{clienteId}}",
-              "host": ["{{ms2_url}}"],
-              "path": ["reportes"],
+              "host": [
+                "{{ms2_url}}"
+              ],
+              "path": [
+                "reportes"
+              ],
               "query": [
-                { "key": "fechaInicio", "value": "2024-01-01" },
-                { "key": "fechaFin",    "value": "2024-01-31" },
-                { "key": "clienteId",   "value": "{{clienteId}}" }
+                {
+                  "key": "fechaInicio",
+                  "value": "2024-01-01"
+                },
+                {
+                  "key": "fechaFin",
+                  "value": "2024-01-31"
+                },
+                {
+                  "key": "clienteId",
+                  "value": "{{clienteId}}"
+                }
               ]
             }
           }
@@ -602,14 +742,174 @@
             "method": "GET",
             "url": {
               "raw": "{{ms2_url}}/reportes?fechaInicio=2000-01-01&fechaFin=2000-01-31&clienteId={{clienteId}}",
-              "host": ["{{ms2_url}}"],
-              "path": ["reportes"],
+              "host": [
+                "{{ms2_url}}"
+              ],
+              "path": [
+                "reportes"
+              ],
               "query": [
-                { "key": "fechaInicio", "value": "2000-01-01" },
-                { "key": "fechaFin",    "value": "2000-01-31" },
-                { "key": "clienteId",   "value": "{{clienteId}}" }
+                {
+                  "key": "fechaInicio",
+                  "value": "2000-01-01"
+                },
+                {
+                  "key": "fechaFin",
+                  "value": "2000-01-31"
+                },
+                {
+                  "key": "clienteId",
+                  "value": "{{clienteId}}"
+                }
               ]
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Escenario - Cliente inactivo",
+      "item": [
+        {
+          "name": "Inhabilitar Cliente (PATCH estado false)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado es false', () => {",
+                  "    pm.expect(pm.response.json().estado).to.be.false;",
+                  "});",
+                  "console.log('Cliente inhabilitado. Esperar ~3s antes de probar movimiento.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ms1_url}}/clientes/{{clienteId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "[ERROR] Movimiento con Cliente Inactivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Mensaje cliente inhabilitado', () => {",
+                  "    pm.expect(pm.response.json().error).to.include('inhabilitado');",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "setTimeout(function () {}, 3000); // espera el evento de RabbitMQ"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ms2_url}}/movimientos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fecha\": \"2024-01-21\",\n  \"tipoMovimiento\": \"DEPOSITO\",\n  \"valor\": 50.00,\n  \"numeroCuenta\": \"{{numeroCuenta}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Habilitar Cliente (PATCH estado true)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ms1_url}}/clientes/{{clienteId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": true\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Limpieza",
+      "item": [
+        {
+          "name": "Inactivar Cuenta (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{ms2_url}}/cuentas/{{numeroCuenta}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Eliminar Cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{ms2_url}}/cuentas/{{numeroCuenta}}"
+          }
+        },
+        {
+          "name": "Eliminar Cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{ms1_url}}/clientes/{{clienteId}}"
           }
         }
       ]

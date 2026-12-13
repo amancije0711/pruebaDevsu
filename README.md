@@ -1,144 +1,112 @@
-# Sistema de Microservicios – Devsu
+# Sistema de Microservicios - Devsu
 
-Arquitectura de dos microservicios Spring Boot que se comunican de forma asíncrona mediante RabbitMQ.
+Dos microservicios Spring Boot 3 (Java 17) que se comunican de forma asíncrona con RabbitMQ (Spring Cloud Stream). Cada uno tiene su propia base de datos H2 en memoria.
 
 ```
-ms-personas-clientes  (puerto 8081)  →  RabbitMQ  →  ms-cuentas-movimientos  (puerto 8082)
+ms-personas-clientes (8081) --RabbitMQ--> ms-cuentas-movimientos (8082)
 ```
+
+| Servicio | Responsabilidad |
+|---|---|
+| `ms-personas-clientes` | CRUD de clientes. Publica un evento al crear un cliente y otro al cambiar su estado. |
+| `ms-cuentas-movimientos` | CRUD de cuentas, movimientos y reporte. Consume los eventos de clientes. |
 
 ---
 
-## Estructura del proyecto
+## Estructura
 
 ```
 PruebaDevsu/
-├── docker-compose.yml
-├── BaseDatos.sql
-├── ms-personas-clientes/
-│   ├── Dockerfile
-│   ├── pom.xml
-│   └── src/
-│       ├── main/java/com/devsu/personas/
-│       │   ├── config/          RabbitMQConfig
-│       │   ├── controller/      ClienteController
-│       │   ├── dto/             ClienteRequestDTO, ClienteResponseDTO
-│       │   ├── entity/          Persona (MappedSuperclass), Cliente
-│       │   ├── exception/       GlobalExceptionHandler, ResourceNotFoundException, BusinessException
-│       │   ├── messaging/       ClienteEventPublisher
-│       │   └── service/         ClienteService + impl/ClienteServiceImpl
-│       └── test/java/com/devsu/personas/
-│           └── service/         ClienteServiceTest
-└── ms-cuentas-movimientos/
-    ├── Dockerfile
-    ├── pom.xml
-    └── src/
-        ├── main/java/com/devsu/cuentas/
-        │   ├── config/          RabbitMQConfig
-        │   ├── controller/      CuentaController, MovimientoController
-        │   ├── dto/             CuentaRequestDTO, CuentaResponseDTO,
-        │   │                    MovimientoRequestDTO, MovimientoResponseDTO, ReporteDTO
-        │   ├── entity/          Cuenta, Movimiento
-        │   ├── exception/       GlobalExceptionHandler, SaldoInsuficienteException,
-        │   │                    ResourceNotFoundException, BusinessException
-        │   ├── messaging/       ClienteEventConsumer
-        │   └── service/         CuentaService, MovimientoService, ClienteValidationService
-        │                        + impl/CuentaServiceImpl, impl/MovimientoServiceImpl
-        └── test/java/com/devsu/cuentas/
-            └── service/         CuentaServiceTest, MovimientoServiceTest
+├── docker-compose.yml          RabbitMQ + ambos microservicios
+├── BaseDatos.sql               datos de prueba (dos secciones: MS1 y MS2)
+├── postman_collection.json     34 requests con aserciones
+├── ms-personas-clientes/       Dockerfile, pom.xml, src/
+│   └── com.devsu.personas      config, controller, dto, entity, exception, messaging, repository, service
+└── ms-cuentas-movimientos/     Dockerfile, pom.xml, src/
+    └── com.devsu.cuentas       config, controller, dto, entity, exception, messaging, repository, service
 ```
 
 ---
 
-## Requisitos previos
+## Requisitos
 
-| Herramienta | Versión mínima |
-|---|---|
-| Java | 17 |
-| Maven | 3.9+ |
-| Docker | 24+ |
-| Docker Compose | 2.x |
+- Docker y Docker Compose (para la opción recomendada).
+- Para ejecución local: Java 17 y Maven 3.9+, más un RabbitMQ en `localhost:5672`.
 
 ---
 
-## Opción A – Ejecución con Docker Compose (recomendada)
+## Ejecución con Docker Compose (recomendada)
 
 ```bash
-# 1. Ir a la raíz del proyecto
-cd PruebaDevsu
-
-# 2. Construir imágenes y levantar todos los servicios
 docker compose up --build
-
-# 3. Verificar que los tres contenedores estén corriendo
-docker compose ps
 ```
 
 | Servicio | URL |
 |---|---|
 | ms-personas-clientes | http://localhost:8081 |
 | ms-cuentas-movimientos | http://localhost:8082 |
-| RabbitMQ Management | http://localhost:15672 (guest / guest) |
-| H2 Console MS1 | http://localhost:8081/h2-console |
-| H2 Console MS2 | http://localhost:8082/h2-console |
+| Swagger MS1 | http://localhost:8081/swagger-ui/index.html |
+| Swagger MS2 | http://localhost:8082/swagger-ui/index.html |
+| RabbitMQ (guest/guest) | http://localhost:15672 |
+| Consola H2 MS1 | http://localhost:8081/h2-console (`jdbc:h2:mem:personasdb`, usuario `sa`, sin contraseña) |
+| Consola H2 MS2 | http://localhost:8082/h2-console (`jdbc:h2:mem:cuentasdb`, usuario `sa`, sin contraseña) |
 
-Para detener:
-```bash
-docker compose down
-```
+Para detener: `docker compose down`. Al ser H2 en memoria, los datos se pierden cuando se detiene el contenedor.
 
----
-
-## Opción B – Ejecución local (sin Docker)
-
-Requiere RabbitMQ corriendo en `localhost:5672`. Con Docker solo para Rabbit:
+### Ejecución local sin Docker
 
 ```bash
 docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3.13-management-alpine
-```
 
-Luego, en dos terminales distintas:
-
-```bash
-# Terminal 1 – MS1
-cd ms-personas-clientes
-mvn spring-boot:run
-
-# Terminal 2 – MS2
-cd ms-cuentas-movimientos
-mvn spring-boot:run
+cd ms-personas-clientes   && mvn spring-boot:run     # terminal 1
+cd ms-cuentas-movimientos && mvn spring-boot:run     # terminal 2
 ```
 
 ---
 
-## Ejecutar pruebas unitarias
+## Pruebas
+
+Hay pruebas unitarias (JUnit + Mockito) y de integración (`@SpringBootTest` con H2, sin RabbitMQ real).
 
 ```bash
-# MS1
-cd ms-personas-clientes
-mvn test
+cd ms-personas-clientes   && mvn test     # 17 pruebas
+cd ms-cuentas-movimientos && mvn test     # 48 pruebas (incluye concurrencia e idempotencia)
+```
 
-# MS2
-cd ms-cuentas-movimientos
-mvn test
+Si no tienes Maven instalado, se pueden ejecutar con Docker:
+
+```bash
+cd ms-personas-clientes
+docker run --rm -v "$PWD":/app -v "$HOME/.m2":/root/.m2 -w /app maven:3.9.6-eclipse-temurin-17 mvn -B test
+```
+
+La colección Postman completa se puede correr con Newman (con el stack levantado):
+
+```bash
+docker run --rm -v "$PWD":/etc/newman postman/newman run postman_collection.json \
+  --env-var ms1_url=http://host.docker.internal:8081 \
+  --env-var ms2_url=http://host.docker.internal:8082
 ```
 
 ---
 
-## API Reference
+## API
 
-### ms-personas-clientes  `http://localhost:8081`
+Todos los identificadores (`clienteId`, `numeroCuenta`, `id` de movimiento) son UUID generados por el sistema con `@UuidGenerator` de Hibernate. El cliente nunca los envía al crear.
+
+### ms-personas-clientes (`:8081`)
 
 | Método | Endpoint | Descripción |
 |---|---|---|
 | POST | `/clientes` | Crear cliente |
-| GET | `/clientes` | Listar todos |
-| GET | `/clientes/{clienteId}` | Buscar por clienteId |
+| GET | `/clientes` | Listar |
+| GET | `/clientes/{clienteId}` | Buscar |
 | PUT | `/clientes/{clienteId}` | Actualizar completo |
-| PATCH | `/clientes/{clienteId}` | Actualizar parcial |
+| PATCH | `/clientes/{clienteId}` | Actualizar parcial (por ejemplo, solo `estado`) |
 | DELETE | `/clientes/{clienteId}` | Eliminar |
 
-**POST /clientes – body de ejemplo:**
 ```json
+POST /clientes
 {
   "identificacion": "1234567890",
   "nombre": "Jose Lema",
@@ -151,111 +119,152 @@ mvn test
 }
 ```
 
----
+La respuesta incluye el `clienteId` generado. La contraseña se guarda con BCrypt y nunca se devuelve.
 
-### ms-cuentas-movimientos  `http://localhost:8082`
+### ms-cuentas-movimientos (`:8082`)
 
 | Método | Endpoint | Descripción |
 |---|---|---|
 | POST | `/cuentas` | Crear cuenta |
-| GET | `/cuentas` | Listar todas |
-| GET | `/cuentas/{numeroCuenta}` | Buscar cuenta |
-| PUT | `/cuentas/{numeroCuenta}` | Actualizar completo |
-| PATCH | `/cuentas/{numeroCuenta}` | Actualizar parcial |
-| DELETE | `/cuentas/{numeroCuenta}` | Eliminar cuenta |
+| GET | `/cuentas`, `/cuentas/{numeroCuenta}` | Listar / buscar |
+| PUT, PATCH | `/cuentas/{numeroCuenta}` | Actualizar |
+| DELETE | `/cuentas/{numeroCuenta}` | Eliminar |
 | POST | `/movimientos` | Crear movimiento |
-| GET | `/movimientos` | Listar todos |
-| GET | `/movimientos/{id}` | Buscar movimiento |
-| GET | `/cuentas/{numeroCuenta}/movimientos` | Movimientos por cuenta |
-| GET | `/reportes` | Reporte de estado de cuenta |
-
-**POST /cuentas – body de ejemplo:**
-
-> ⚠️ El `clienteId` debe haber sido registrado primero en MS1 para que el evento llegue a MS2 vía RabbitMQ.
+| GET | `/movimientos`, `/movimientos/{id}` | Listar / buscar |
+| GET | `/cuentas/{numeroCuenta}/movimientos` | Movimientos de una cuenta |
+| GET | `/reportes?fechaInicio=&fechaFin=&clienteId=` | Reporte de estado de cuenta |
 
 ```json
-{
-  "numeroCuenta": "478758",
-  "tipoCuenta": "Ahorro",
-  "saldoInicial": 500.00,
-  "estado": true,
-  "clienteId": "CLI-001"
-}
+POST /cuentas        (el numeroCuenta lo genera el sistema)
+{ "tipoCuenta": "Ahorro", "saldoInicial": 500.00, "estado": true, "clienteId": "<uuid del cliente>" }
+
+POST /movimientos    (valor siempre positivo; el tipo define el signo guardado)
+{ "fecha": "2024-01-10", "tipoMovimiento": "RETIRO", "valor": 100.00, "numeroCuenta": "<uuid de la cuenta>" }
 ```
 
-**POST /movimientos – body de ejemplo:**
-```json
-{
-  "fecha": "2024-01-10",
-  "tipoMovimiento": "RETIRO",
-  "valor": 575.00,
-  "numeroCuenta": "225487"
-}
-```
+### Reglas de negocio
 
-**GET /reportes – parámetros:**
-```
-GET /reportes?fechaInicio=2024-01-01&fechaFin=2024-01-31&clienteId=CLI-001
-```
+- **Signo del movimiento:** un `DEPOSITO` se guarda con valor positivo y un `RETIRO` con valor negativo.
+- **Saldo insuficiente (F3):** si un retiro deja el saldo en negativo, responde HTTP 400 con `{"error": "Saldo no disponible"}` y no guarda nada.
+- **Saldo inicial:** no puede ser negativo (HTTP 400).
+- **Integridad referencial:** no se crea una cuenta para un `clienteId` que MS2 no conoce (HTTP 400).
+- **Cliente inhabilitado:** antes de cada movimiento se verifica el estado del cliente. Si está inactivo, se rechaza cualquier depósito o retiro (HTTP 400). El estado y el saldo de la cuenta no cambian, y al reactivar al cliente puede volver a operar.
+- **Cuenta inactiva:** no admite movimientos (HTTP 400).
+- **Movimientos simultáneos:** se procesan de a uno por cuenta, así que nunca se retira más del saldo disponible. Ver [Concurrencia e idempotencia](#concurrencia-e-idempotencia).
+- **Reintentos:** con el header `Idempotency-Key`, un reintento de `POST /movimientos` no duplica el movimiento.
 
-Respuesta de ejemplo:
+Ejemplo de reporte:
+
 ```json
 [
   {
-    "fecha": "2024-01-10",
+    "fecha": "2022-02-10",
     "cliente": "Jose Lema",
-    "numeroCuenta": "478758",
+    "numeroCuenta": "c0000000-0000-4000-8000-000000478758",
     "tipoCuenta": "Ahorro",
-    "saldoInicial": 500.00,
+    "saldoInicial": 2000.00,
     "estado": true,
-    "movimiento": "DEPOSITO",
-    "valor": 500.00,
-    "saldoDisponible": 1000.00
+    "movimiento": "RETIRO",
+    "valor": -575.00,
+    "saldoDisponible": 1425.00
   }
 ]
 ```
 
-**Error de saldo insuficiente (HTTP 400):**
-```json
-{ "error": "Saldo no disponible" }
+---
+
+## Concurrencia e idempotencia
+
+`POST /movimientos` resuelve dos problemas distintos que pueden aparecer en operaciones de dinero.
+
+### Concurrencia: bloqueo pesimista
+
+**Problema.** Registrar un movimiento implica leer el saldo, calcular el nuevo y guardarlo. Si dos retiros de 80 llegan al mismo tiempo sobre una cuenta con 100, los dos pueden leer 100 antes de que el otro guarde. Ambos se aprueban, se retiran 160 y el saldo queda en 20. Es una condición de carrera: la regla "Saldo no disponible" no se aplica.
+
+**Solución.** La cuenta se lee con bloqueo pesimista (`SELECT ... FOR UPDATE`) en `CuentaRepository.findByIdForUpdate`, con `@Lock(LockModeType.PESSIMISTIC_WRITE)`. Mientras un movimiento está en curso, cualquier otro sobre la misma cuenta espera a que termine y lee el saldo ya actualizado. Los movimientos sobre cuentas distintas no se bloquean entre sí.
+
+- El tiempo máximo de espera del bloqueo es 10 segundos (`DEFAULT_LOCK_TIMEOUT=10000` en la URL de H2).
+- Si se supera, responde HTTP 409 con `"La cuenta está siendo usada por otra operación. Intente de nuevo."`.
+
+### Idempotencia: header `Idempotency-Key`
+
+**Problema.** Si el cliente envía un retiro y la respuesta se pierde (por ejemplo, un corte de red), no sabe si se procesó. Si reintenta, el retiro se aplica dos veces. Esto pasa aunque los requests lleguen uno después del otro.
+
+**Solución.** El cliente envía en el header `Idempotency-Key` un valor único por operación, por ejemplo un UUID, y usa el mismo valor en los reintentos. La clave se guarda en la columna `movimientos.idempotency_key`, que es única.
+
+| Situación | Respuesta |
+|---|---|
+| Clave nueva | 201, se registra el movimiento. Header `Idempotent-Replayed: false` |
+| Clave ya usada, mismos datos | 201 con el movimiento original, sin volver a aplicarlo. Header `Idempotent-Replayed: true` |
+| Clave ya usada, otros datos (cuenta, tipo, valor o fecha) | 409, no se registra nada |
+| Clave vacía o de más de 100 caracteres | 400 |
+| Sin header | Como antes: cada request es un movimiento nuevo |
+
+```bash
+curl -X POST http://localhost:8082/movimientos \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: 6f1c2a9e-3b7d-4e21-9a55-0c8f1e2d4b73" \
+  -d '{"fecha":"2024-01-10","tipoMovimiento":"RETIRO","valor":50,"numeroCuenta":"<uuid de la cuenta>"}'
 ```
+
+Detalles del comportamiento:
+
+- La clave se revisa con la cuenta ya bloqueada. Así, si llegan varios reintentos con la misma clave al mismo tiempo, se registra un solo movimiento y los demás reciben el original.
+- La clave se revisa antes que las otras validaciones. Un reintento devuelve el movimiento original aunque después el cliente se haya inhabilitado.
+- Solo se guarda la clave de los movimientos registrados. Si el intento fue rechazado (por ejemplo, por saldo insuficiente), la clave no queda usada y el reintento se evalúa de nuevo.
+- La restricción única de la columna es un respaldo: si dos requests con la misma clave sobre cuentas distintas llegaran a insertar a la vez, la base rechaza el segundo (HTTP 409).
+
+### Cómo se probó
+
+`MovimientoConcurrenciaIdempotenciaIntegrationTest` lanza requests reales en paralelo contra la aplicación:
+
+- 20 retiros simultáneos de 100 sobre 1000: se aprueban 10, se rechazan 10 y el saldo queda en 0.
+- 30 depósitos simultáneos de 10: el saldo final es exactamente 1300.
+- 10 reintentos simultáneos con la misma clave: un solo movimiento.
+- Reintento secuencial, clave con otros datos, clave de un intento rechazado, clave inválida y requests sin clave.
+
+Para confirmar que las pruebas detectan el problema, se ejecutaron sin el bloqueo. Fallaron tres: se aprobaron los 20 retiros sobre 1000, se perdieron 170 de los depósitos y la misma clave generó movimientos duplicados.
 
 ---
 
-## Flujo de comunicación asíncrona
+## Comunicación asíncrona
 
 ```
-1. POST /clientes (MS1)
-   └─► ClienteServiceImpl.crear()
-       └─► ClienteEventPublisher.publicarClienteCreado()
-           └─► RabbitMQ exchange: "cliente-creado"
-               └─► MS2: ClienteEventConsumer.clienteCreado()
-                   └─► ClienteValidationService.registrarCliente()
+POST /clientes (MS1)
+  -> evento "clienteCreado" {clienteId, nombre, estado}  -> exchange "cliente-creado"
+       -> MS2 registra el cliente en memoria (ClienteValidationService)
 
-2. POST /cuentas (MS2)
-   └─► CuentaServiceImpl.crear()
-       └─► ClienteValidationService.clienteExiste()  ← valida integridad referencial
+PATCH/PUT /clientes (MS1) con cambio de estado
+  -> evento {clienteId, estado}  -> mismo exchange
+       -> MS2 actualiza el estado del cliente en memoria
+
+POST /cuentas y POST /movimientos (MS2)
+  -> consultan ese registro (sin llamar a MS1 por HTTP)
 ```
+
+La cola `cliente-creado.cuentas-service` la declaran los dos servicios (MS1 con `required-groups`). Si MS1 publica un evento antes de que MS2 arranque, el mensaje espera en la cola y MS2 lo procesa al iniciar.
+
+El registro vive en memoria de MS2. Si MS2 se reinicia, solo conoce a los clientes creados después del reinicio, así que hay que volver a crearlos en MS1 para poder abrirles cuentas.
 
 ---
 
-## Cargar datos de prueba (H2)
+## Datos de prueba
 
-Acceder a la consola H2 y ejecutar el script:
+`BaseDatos.sql` contiene el esquema (`CREATE TABLE` de `clientes`, `cuentas` y `movimientos`, con sus llaves y restricciones) y los datos de prueba. El esquema es el mismo que Hibernate crea al arrancar desde las entidades JPA. Los `CREATE TABLE` usan `IF NOT EXISTS`, así que el script se puede ejecutar con la aplicación corriendo.
 
-- MS1: http://localhost:8081/h2-console  →  JDBC URL: `jdbc:h2:mem:personasdb`
-- MS2: http://localhost:8082/h2-console  →  JDBC URL: `jdbc:h2:mem:cuentasdb`
+Tiene dos secciones porque cada microservicio tiene su propia base:
 
-Copiar y pegar el contenido de `BaseDatos.sql` en la consola correspondiente.
+1. Abre `http://localhost:8081/h2-console` y ejecuta la sección **MS1** (clientes).
+2. Abre `http://localhost:8082/h2-console` y ejecuta la sección **MS2** (cuentas y movimientos).
 
-> **Nota:** Los datos de clientes van en la consola de MS1 y los de cuentas/movimientos en la de MS2.
+Los clientes cargados por SQL no generan eventos de RabbitMQ, así que MS2 no los conoce. Sus cuentas y movimientos cargados por SQL funcionan (consultas, depósitos, retiros y reportes), pero para crear una cuenta nueva el cliente debe crearse con `POST /clientes`. En los reportes de estos clientes aparece el `clienteId` en lugar del nombre.
+
+Los UUID son fijos. Por ejemplo, la cuenta 478758 de Jose Lema es `c0000000-0000-4000-8000-000000478758` y su `clienteId` es `a1b2c3d4-0001-4000-8000-000000000001`.
 
 ---
 
 ## Notas de diseño
 
-- **Base de datos:** H2 en memoria con `DB_CLOSE_DELAY=-1` para mantener los datos mientras la JVM esté activa. Cambiar a PostgreSQL requiere solo modificar el `application.yml` y agregar el driver.
-- **Contraseñas:** Se almacenan con BCrypt en la entidad. El campo `contrasena` del `ClienteResponseDTO` está omitido intencionalmente.
-- **clienteId:** Generado automáticamente (UUID corto) al crear el cliente. Es el identificador de negocio que viaja por el bus de mensajes.
-- **Integridad referencial:** Implementada mediante proyección en memoria (`ClienteValidationService`). En producción se reemplazaría por una tabla de proyección persistida.
-- **Tolerancia a fallos de RabbitMQ:** `ClienteEventPublisher` loguea una advertencia si RabbitMQ no está disponible pero no falla la operación de creación de cliente. En producción se agregaría un mecanismo de reintentos (Spring Retry).
+- **Base de datos:** H2 en memoria con `DB_CLOSE_DELAY=-1`, para que los datos duren mientras corre la aplicación. Pasar a PostgreSQL solo requiere cambiar el `application.yml` y agregar el driver.
+- **Imagen Docker:** los Dockerfile son multietapa (Maven para compilar, `eclipse-temurin:17-jre` para ejecutar).
+- **Llaves primarias:** `clienteId`, `numeroCuenta` y `id` de movimiento son UUID. La `identificacion` del cliente es única, pero no es la llave primaria.
