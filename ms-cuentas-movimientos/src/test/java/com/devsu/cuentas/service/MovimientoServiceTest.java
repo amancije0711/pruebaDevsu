@@ -2,10 +2,12 @@ package com.devsu.cuentas.service;
 
 import com.devsu.cuentas.dto.MovimientoRequestDTO;
 import com.devsu.cuentas.dto.MovimientoResponseDTO;
+import com.devsu.cuentas.dto.MovimientoResultado;
 import com.devsu.cuentas.dto.ReporteDTO;
 import com.devsu.cuentas.entity.Cuenta;
 import com.devsu.cuentas.entity.Movimiento;
 import com.devsu.cuentas.exception.BusinessException;
+import com.devsu.cuentas.exception.IdempotencyConflictException;
 import com.devsu.cuentas.exception.ResourceNotFoundException;
 import com.devsu.cuentas.exception.SaldoInsuficienteException;
 import com.devsu.cuentas.repository.CuentaRepository;
@@ -69,7 +71,7 @@ class MovimientoServiceTest {
     @DisplayName("Cliente inhabilitado no puede depositar ni retirar y la cuenta no cambia")
     void crear_clienteInactivo_rechazaSinModificarCuenta() {
         when(clienteValidationService.clienteInactivo(clienteUUID)).thenReturn(true);
-        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
 
         for (String tipo : List.of("DEPOSITO", "RETIRO")) {
             MovimientoRequestDTO dto = new MovimientoRequestDTO(
@@ -112,7 +114,7 @@ class MovimientoServiceTest {
                 LocalDate.now(), "DEPOSITO", new BigDecimal("200.00"), cuentaUUID);
         Movimiento guardado = buildMovimiento("DEPOSITO", new BigDecimal("200.00"), new BigDecimal("700.00"));
 
-        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
         when(cuentaRepository.save(any())).thenReturn(cuentaActiva);
         when(movimientoRepository.save(any())).thenReturn(guardado);
 
@@ -134,7 +136,7 @@ class MovimientoServiceTest {
                 LocalDate.now(), "RETIRO", new BigDecimal("100.00"), cuentaUUID);
         Movimiento guardado = buildMovimiento("RETIRO", new BigDecimal("-100.00"), new BigDecimal("400.00"));
 
-        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
         when(cuentaRepository.save(any())).thenReturn(cuentaActiva);
         when(movimientoRepository.save(any())).thenReturn(guardado);
 
@@ -152,7 +154,7 @@ class MovimientoServiceTest {
         MovimientoRequestDTO dto = new MovimientoRequestDTO(
                 LocalDate.now(), "RETIRO", new BigDecimal("600.00"), cuentaUUID);
 
-        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
 
         assertThatThrownBy(() -> movimientoService.crear(dto))
                 .isInstanceOf(SaldoInsuficienteException.class)
@@ -171,7 +173,7 @@ class MovimientoServiceTest {
         MovimientoRequestDTO dto = new MovimientoRequestDTO(
                 LocalDate.now(), "DEPOSITO", new BigDecimal("100.00"), cuentaUUID);
 
-        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
 
         assertThatThrownBy(() -> movimientoService.crear(dto))
                 .isInstanceOf(BusinessException.class)
@@ -187,7 +189,7 @@ class MovimientoServiceTest {
         MovimientoRequestDTO dto = new MovimientoRequestDTO(
                 LocalDate.now(), "DEPOSITO", new BigDecimal("100.00"), uuid);
 
-        when(cuentaRepository.findById(uuid)).thenReturn(Optional.empty());
+        when(cuentaRepository.findByIdForUpdate(uuid)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> movimientoService.crear(dto))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -201,7 +203,7 @@ class MovimientoServiceTest {
         MovimientoRequestDTO dto = new MovimientoRequestDTO(
                 LocalDate.now(), "TRANSFERENCIA", new BigDecimal("100.00"), cuentaUUID);
 
-        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
 
         assertThatThrownBy(() -> movimientoService.crear(dto))
                 .isInstanceOf(BusinessException.class)
@@ -240,5 +242,110 @@ class MovimientoServiceTest {
                 LocalDate.of(2024, 1, 1), LocalDate.of(2024, 1, 31), UUID.randomUUID());
 
         assertThat(reporte).isEmpty();
+    }
+
+    // ── CONCURRENCIA ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("El movimiento lee la cuenta con bloqueo pesimista")
+    void crear_usaLecturaConBloqueo() {
+        MovimientoRequestDTO dto = new MovimientoRequestDTO(
+                LocalDate.now(), "DEPOSITO", new BigDecimal("10.00"), cuentaUUID);
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(movimientoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        movimientoService.crear(dto);
+
+        verify(cuentaRepository).findByIdForUpdate(cuentaUUID);
+        verify(cuentaRepository, never()).findById(any());
+    }
+
+    // ── IDEMPOTENCIA ──────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("Una clave nueva registra el movimiento y guarda la clave")
+    void crear_claveNueva_guardaMovimientoConClave() {
+        MovimientoRequestDTO dto = new MovimientoRequestDTO(
+                LocalDate.now(), "DEPOSITO", new BigDecimal("10.00"), cuentaUUID);
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(movimientoRepository.findByIdempotencyKey("clave-1")).thenReturn(Optional.empty());
+        when(movimientoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        MovimientoResultado resultado = movimientoService.crear(dto, "  clave-1  ");
+
+        assertThat(resultado.repetido()).isFalse();
+        verify(movimientoRepository).save(argThat(m -> "clave-1".equals(m.getIdempotencyKey())));
+        assertThat(cuentaActiva.getSaldoDisponible()).isEqualByComparingTo("510.00");
+    }
+
+    @Test
+    @DisplayName("Una clave repetida con los mismos datos devuelve el original sin volver a aplicarlo")
+    void crear_claveRepetida_devuelveOriginalSinAplicar() {
+        LocalDate fecha = LocalDate.of(2024, 1, 10);
+        Movimiento original = buildMovimiento("RETIRO", new BigDecimal("-100.00"), new BigDecimal("400.00"));
+        original.setFecha(fecha);
+        original.setIdempotencyKey("clave-1");
+        MovimientoRequestDTO dto = new MovimientoRequestDTO(fecha, "retiro", new BigDecimal("100.00"), cuentaUUID);
+
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(movimientoRepository.findByIdempotencyKey("clave-1")).thenReturn(Optional.of(original));
+
+        MovimientoResultado resultado = movimientoService.crear(dto, "clave-1");
+
+        assertThat(resultado.repetido()).isTrue();
+        assertThat(resultado.movimiento().getId()).isEqualTo(original.getId());
+        assertThat(cuentaActiva.getSaldoDisponible()).isEqualByComparingTo("500.00");
+        verify(cuentaRepository, never()).save(any());
+        verify(movimientoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Una clave repetida devuelve el original aunque el cliente se haya inhabilitado después")
+    void crear_claveRepetida_clienteInactivo_devuelveOriginal() {
+        LocalDate fecha = LocalDate.of(2024, 1, 10);
+        Movimiento original = buildMovimiento("DEPOSITO", new BigDecimal("50.00"), new BigDecimal("550.00"));
+        original.setFecha(fecha);
+        MovimientoRequestDTO dto = new MovimientoRequestDTO(fecha, "DEPOSITO", new BigDecimal("50.00"), cuentaUUID);
+
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(movimientoRepository.findByIdempotencyKey("clave-1")).thenReturn(Optional.of(original));
+
+        MovimientoResultado resultado = movimientoService.crear(dto, "clave-1");
+
+        assertThat(resultado.repetido()).isTrue();
+        verify(clienteValidationService, never()).clienteInactivo(any());
+    }
+
+    @Test
+    @DisplayName("Una clave repetida con datos distintos lanza IdempotencyConflictException")
+    void crear_claveRepetidaConOtrosDatos_lanzaConflicto() {
+        LocalDate fecha = LocalDate.of(2024, 1, 10);
+        Movimiento original = buildMovimiento("RETIRO", new BigDecimal("-100.00"), new BigDecimal("400.00"));
+        original.setFecha(fecha);
+        MovimientoRequestDTO dto = new MovimientoRequestDTO(fecha, "RETIRO", new BigDecimal("200.00"), cuentaUUID);
+
+        when(cuentaRepository.findByIdForUpdate(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+        when(movimientoRepository.findByIdempotencyKey("clave-1")).thenReturn(Optional.of(original));
+
+        assertThatThrownBy(() -> movimientoService.crear(dto, "clave-1"))
+                .isInstanceOf(IdempotencyConflictException.class)
+                .hasMessageContaining("clave-1");
+        verify(cuentaRepository, never()).save(any());
+        verify(movimientoRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Una clave vacía o demasiado larga se rechaza antes de tocar la cuenta")
+    void crear_claveInvalida_lanzaBusinessException() {
+        MovimientoRequestDTO dto = new MovimientoRequestDTO(
+                LocalDate.now(), "DEPOSITO", new BigDecimal("10.00"), cuentaUUID);
+
+        assertThatThrownBy(() -> movimientoService.crear(dto, "   "))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("vacío");
+        assertThatThrownBy(() -> movimientoService.crear(dto, "x".repeat(101)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("100");
+        verify(cuentaRepository, never()).findByIdForUpdate(any());
     }
 }

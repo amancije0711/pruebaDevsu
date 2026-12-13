@@ -45,4 +45,12 @@ public class Movimiento {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "numero_cuenta", nullable = false)
     private Cuenta cuenta;
+
+    /**
+     * Clave de idempotencia enviada por el cliente en el header Idempotency-Key.
+     * Es única: la misma clave no puede generar dos movimientos.
+     * Es opcional, por eso admite null.
+     */
+    @Column(name = "idempotency_key", unique = true, length = 100)
+    private String idempotencyKey;
 }

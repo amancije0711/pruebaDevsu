@@ -2,8 +2,10 @@ package com.devsu.cuentas.controller;
 
 import com.devsu.cuentas.dto.MovimientoRequestDTO;
 import com.devsu.cuentas.dto.MovimientoResponseDTO;
+import com.devsu.cuentas.dto.MovimientoResultado;
 import com.devsu.cuentas.dto.ReporteDTO;
 import com.devsu.cuentas.service.MovimientoService;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -19,11 +21,26 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class MovimientoController {
 
+    public static final String IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+    public static final String IDEMPOTENT_REPLAYED_HEADER = "Idempotent-Replayed";
+
     private final MovimientoService movimientoService;
 
+    /**
+     * Registra un movimiento.
+     * Si se envía el header Idempotency-Key y esa clave ya se usó con los mismos
+     * datos, devuelve el movimiento original (201) sin aplicarlo otra vez y con
+     * el header Idempotent-Replayed: true.
+     */
     @PostMapping("/movimientos")
-    public ResponseEntity<MovimientoResponseDTO> crear(@Valid @RequestBody MovimientoRequestDTO dto) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(movimientoService.crear(dto));
+    public ResponseEntity<MovimientoResponseDTO> crear(
+            @Valid @RequestBody MovimientoRequestDTO dto,
+            @Parameter(description = "Clave única por operación (por ejemplo, un UUID) para reintentar sin duplicar el movimiento")
+            @RequestHeader(value = IDEMPOTENCY_KEY_HEADER, required = false) String idempotencyKey) {
+        MovimientoResultado resultado = movimientoService.crear(dto, idempotencyKey);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header(IDEMPOTENT_REPLAYED_HEADER, String.valueOf(resultado.repetido()))
+                .body(resultado.movimiento());
     }
 
     @GetMapping("/movimientos")

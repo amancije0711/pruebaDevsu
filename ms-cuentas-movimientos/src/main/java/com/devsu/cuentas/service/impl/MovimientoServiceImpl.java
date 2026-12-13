@@ -2,10 +2,12 @@ package com.devsu.cuentas.service.impl;
 
 import com.devsu.cuentas.dto.MovimientoRequestDTO;
 import com.devsu.cuentas.dto.MovimientoResponseDTO;
+import com.devsu.cuentas.dto.MovimientoResultado;
 import com.devsu.cuentas.dto.ReporteDTO;
 import com.devsu.cuentas.entity.Cuenta;
 import com.devsu.cuentas.entity.Movimiento;
 import com.devsu.cuentas.exception.BusinessException;
+import com.devsu.cuentas.exception.IdempotencyConflictException;
 import com.devsu.cuentas.exception.ResourceNotFoundException;
 import com.devsu.cuentas.exception.SaldoInsuficienteException;
 import com.devsu.cuentas.repository.CuentaRepository;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -32,11 +35,32 @@ public class MovimientoServiceImpl implements MovimientoService {
     private final CuentaRepository cuentaRepository;
     private final ClienteValidationService clienteValidationService;
 
+    static final int IDEMPOTENCY_KEY_MAX_LENGTH = 100;
+
     @Override
     @Transactional
-    public MovimientoResponseDTO crear(MovimientoRequestDTO dto) {
-        Cuenta cuenta = cuentaRepository.findById(dto.getNumeroCuenta())
+    public MovimientoResultado crear(MovimientoRequestDTO dto, String idempotencyKey) {
+        String clave = normalizarClave(idempotencyKey);
+
+        // Bloqueo pesimista: los movimientos sobre la misma cuenta se ejecutan
+        // de a uno, y cada uno lee el saldo que dejó el anterior.
+        Cuenta cuenta = cuentaRepository.findByIdForUpdate(dto.getNumeroCuenta())
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta", "numeroCuenta", dto.getNumeroCuenta().toString()));
+
+        // Idempotencia: se revisa con la cuenta ya bloqueada, para que dos
+        // reintentos simultáneos con la misma clave no creen dos movimientos.
+        if (clave != null) {
+            Optional<Movimiento> existente = movimientoRepository.findByIdempotencyKey(clave);
+            if (existente.isPresent()) {
+                Movimiento original = existente.get();
+                if (!mismosDatos(original, dto)) {
+                    throw new IdempotencyConflictException(clave);
+                }
+                log.info("Idempotency-Key repetida, se devuelve el movimiento original: key={}, id={}",
+                        clave, original.getId());
+                return new MovimientoResultado(toResponseDTO(original), true);
+            }
+        }
 
         if (!cuenta.getEstado()) {
             throw new BusinessException("La cuenta " + dto.getNumeroCuenta() + " está inactiva.");
@@ -76,12 +100,37 @@ public class MovimientoServiceImpl implements MovimientoService {
         movimiento.setValor(dto.getTipoMovimiento().equalsIgnoreCase("RETIRO") ? valor.negate() : valor);
         movimiento.setSaldo(saldoResultante);
         movimiento.setCuenta(cuenta);
+        movimiento.setIdempotencyKey(clave);
 
         Movimiento guardado = movimientoRepository.save(movimiento);
         log.info("Movimiento creado: tipo={}, valor={}, saldoResultante={}, cuenta={}",
                 movimiento.getTipoMovimiento(), movimiento.getValor(), saldoResultante, cuenta.getNumeroCuenta());
 
-        return toResponseDTO(guardado);
+        return new MovimientoResultado(toResponseDTO(guardado), false);
+    }
+
+    /** Devuelve la clave sin espacios, o null si no se envió. */
+    private String normalizarClave(String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return null;
+        }
+        String clave = idempotencyKey.trim();
+        if (clave.isEmpty()) {
+            throw new BusinessException("El header Idempotency-Key no puede estar vacío.");
+        }
+        if (clave.length() > IDEMPOTENCY_KEY_MAX_LENGTH) {
+            throw new BusinessException("El header Idempotency-Key no puede superar "
+                    + IDEMPOTENCY_KEY_MAX_LENGTH + " caracteres.");
+        }
+        return clave;
+    }
+
+    /** Compara una solicitud repetida con el movimiento que generó la clave. */
+    private boolean mismosDatos(Movimiento original, MovimientoRequestDTO dto) {
+        return original.getCuenta().getNumeroCuenta().equals(dto.getNumeroCuenta())
+                && original.getTipoMovimiento().equalsIgnoreCase(dto.getTipoMovimiento())
+                && original.getValor().abs().compareTo(dto.getValor().abs()) == 0
+                && original.getFecha().equals(dto.getFecha());
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.devsu.cuentas.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -37,6 +39,32 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleBusinessException(BusinessException ex) {
         log.warn("Error de negocio: {}", ex.getMessage());
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    /** Idempotency-Key reutilizada con datos distintos. */
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleIdempotencyConflict(IdempotencyConflictException ex) {
+        log.warn("Conflicto de idempotencia: {}", ex.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /**
+     * Respaldo de la restricción única de idempotency_key: dos solicitudes con
+     * la misma clave sobre cuentas distintas llegaron a insertar a la vez.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        log.warn("Violación de integridad: {}", ex.getMostSpecificCause().getMessage());
+        return buildResponse(HttpStatus.CONFLICT,
+                "La solicitud entra en conflicto con otra ya registrada (por ejemplo, una Idempotency-Key repetida).");
+    }
+
+    /** No se pudo obtener el bloqueo de la cuenta dentro del tiempo de espera. */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, Object>> handleLockFailure(PessimisticLockingFailureException ex) {
+        log.warn("No se obtuvo el bloqueo de la cuenta: {}", ex.getMessage());
+        return buildResponse(HttpStatus.CONFLICT,
+                "La cuenta está siendo usada por otra operación. Intente de nuevo.");
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
