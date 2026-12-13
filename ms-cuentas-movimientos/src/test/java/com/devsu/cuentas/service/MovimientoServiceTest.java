@@ -36,7 +36,6 @@ class MovimientoServiceTest {
     @Mock private MovimientoRepository movimientoRepository;
     @Mock private CuentaRepository cuentaRepository;
     @Mock private ClienteValidationService clienteValidationService;
-    @Mock private CuentaService cuentaService;
 
     @InjectMocks
     private MovimientoServiceImpl movimientoService;
@@ -63,7 +62,28 @@ class MovimientoServiceTest {
         } catch (Exception ignored) {}
 
         // El cliente está activo por defecto en todos los tests unitarios
-        lenient().when(clienteValidationService.clienteActivo(clienteUUID)).thenReturn(true);
+        lenient().when(clienteValidationService.clienteInactivo(clienteUUID)).thenReturn(false);
+    }
+
+    @Test
+    @DisplayName("Cliente inhabilitado no puede depositar ni retirar y la cuenta no cambia")
+    void crear_clienteInactivo_rechazaSinModificarCuenta() {
+        when(clienteValidationService.clienteInactivo(clienteUUID)).thenReturn(true);
+        when(cuentaRepository.findById(cuentaUUID)).thenReturn(Optional.of(cuentaActiva));
+
+        for (String tipo : List.of("DEPOSITO", "RETIRO")) {
+            MovimientoRequestDTO dto = new MovimientoRequestDTO(
+                    LocalDate.now(), tipo, new BigDecimal("50.00"), cuentaUUID);
+
+            assertThatThrownBy(() -> movimientoService.crear(dto))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("inhabilitado");
+        }
+
+        assertThat(cuentaActiva.getEstado()).isTrue();
+        assertThat(cuentaActiva.getSaldoDisponible()).isEqualByComparingTo("500.00");
+        verify(cuentaRepository, never()).save(any());
+        verify(movimientoRepository, never()).save(any());
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

@@ -19,6 +19,4 @@ public interface CuentaService {
     CuentaResponseDTO actualizarParcial(UUID numeroCuenta, CuentaRequestDTO dto);
 
     void eliminar(UUID numeroCuenta);
-
-    void inactivarPorCliente(UUID clienteId);
 }

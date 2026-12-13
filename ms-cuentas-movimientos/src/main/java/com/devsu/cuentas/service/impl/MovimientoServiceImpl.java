@@ -11,7 +11,6 @@ import com.devsu.cuentas.exception.SaldoInsuficienteException;
 import com.devsu.cuentas.repository.CuentaRepository;
 import com.devsu.cuentas.repository.MovimientoRepository;
 import com.devsu.cuentas.service.ClienteValidationService;
-import com.devsu.cuentas.service.CuentaService;
 import com.devsu.cuentas.service.MovimientoService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,7 +31,6 @@ public class MovimientoServiceImpl implements MovimientoService {
     private final MovimientoRepository movimientoRepository;
     private final CuentaRepository cuentaRepository;
     private final ClienteValidationService clienteValidationService;
-    private final CuentaService cuentaService;
 
     @Override
     @Transactional
@@ -44,15 +42,11 @@ public class MovimientoServiceImpl implements MovimientoService {
             throw new BusinessException("La cuenta " + dto.getNumeroCuenta() + " está inactiva.");
         }
 
-        // Verificar estado del cliente en tiempo real
-        if (!clienteValidationService.clienteActivo(cuenta.getClienteId())) {
-            // Inactivar todas las cuentas del cliente en transacción independiente
-            cuentaService.inactivarPorCliente(cuenta.getClienteId());
-            log.warn("Cliente inactivo. Cuentas inactivadas para clienteId={}", cuenta.getClienteId());
-            throw new BusinessException(
-                    "El cliente asociado a la cuenta está inhabilitado. " +
-                    "La cuenta ha sido inactivada automáticamente."
-            );
+        // Un cliente inhabilitado no puede realizar depósitos ni retiros.
+        // El estado de la cuenta no se modifica.
+        if (clienteValidationService.clienteInactivo(cuenta.getClienteId())) {
+            log.warn("Movimiento rechazado: cliente inhabilitado, clienteId={}", cuenta.getClienteId());
+            throw new BusinessException("El cliente asociado a la cuenta está inhabilitado.");
         }
 
         BigDecimal saldoActual = cuenta.getSaldoDisponible();

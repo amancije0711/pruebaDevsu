@@ -91,20 +91,6 @@ public class CuentaServiceImpl implements CuentaService {
         log.info("Cuenta eliminada: {}", numeroCuenta);
     }
 
-    /**
-     * Inactiva todas las cuentas de un cliente.
-     * Usa REQUIRES_NEW para que el commit ocurra independientemente
-     * de la transacción del movimiento que llama a este método.
-     */
-    @Override
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
-    public void inactivarPorCliente(UUID clienteId) {
-        List<Cuenta> cuentas = cuentaRepository.findByClienteId(clienteId);
-        cuentas.forEach(c -> c.setEstado(false));
-        cuentaRepository.saveAll(cuentas);
-        log.warn("Cuentas inactivadas para clienteId={}: {} cuenta(s)", clienteId, cuentas.size());
-    }
-
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private Cuenta getCuenta(UUID numeroCuenta) {

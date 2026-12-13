@@ -154,23 +154,26 @@ class MovimientoIntegrationTest {
     }
 
     /**
-     * 6. POST /movimientos con cliente inactivo → 400 + la cuenta queda con estado false en BD
+     * 6. POST /movimientos con cliente inactivo → 400 para depósito y retiro.
+     *    La cuenta conserva su estado y su saldo.
      */
     @Test
-    void crearMovimiento_clienteInactivo_devuelve400_cuentaInactivada() {
-        // Inactivar el cliente en ClienteValidationService
+    void crearMovimiento_clienteInactivo_devuelve400_cuentaSinCambios() {
         clienteValidationService.actualizarEstado(clienteId, false);
 
-        MovimientoRequestDTO req = buildMovimiento("DEPOSITO", new BigDecimal("50.00"), numeroCuenta);
-        ResponseEntity<Map> response = restTemplate.postForEntity("/movimientos", req, Map.class);
+        for (String tipo : List.of("DEPOSITO", "RETIRO")) {
+            MovimientoRequestDTO req = buildMovimiento(tipo, new BigDecimal("50.00"), numeroCuenta);
+            ResponseEntity<Map> response = restTemplate.postForEntity("/movimientos", req, Map.class);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getStatusCode()).as(tipo).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody().get("error").toString()).as(tipo).contains("inhabilitado");
+        }
 
-        // La cuenta debe haberse inactivado automáticamente
         ResponseEntity<CuentaResponseDTO> cuentaResp = restTemplate.getForEntity(
                 "/cuentas/" + numeroCuenta, CuentaResponseDTO.class);
         assertThat(cuentaResp.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(cuentaResp.getBody().getEstado()).isFalse();
+        assertThat(cuentaResp.getBody().getEstado()).isTrue();
+        assertThat(cuentaResp.getBody().getSaldoDisponible()).isEqualByComparingTo("1000.00");
     }
 
     /**
